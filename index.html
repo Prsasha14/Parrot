@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Пошук піратських скарбів: Мапа Капітана Роджера</title>
+    <style>
+        :root { 
+            --pirate-gold: #ffd700; 
+            --sea-blue: #2c3e50; 
+            --map-border: #a1887f; /* Колір рамки під мапу */
+            --bg-page: #e3f2fd; /* Світлий фон сторінки */
+        }
+        body { 
+            font-family: 'Comic Sans MS', cursive, sans-serif; /* Дитячий, казковий шрифт */
+            background-color: var(--bg-page); 
+            margin: 0; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            padding: 20px;
+            color: #333;
+        }
+        
+        h1.main-title { color: #5d4037; text-shadow: 1px 1px 2px #fff; }
+
+        /* Панель вчителя (Без змін) */
+        #teacher-panel { background: #fff; padding: 25px; border-radius: 20px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); margin-bottom: 30px; width: 80%; max-width: 650px; z-index: 20; border: 2px solid #5d4037; }
+        .task-input { display: flex; gap: 15px; margin-bottom: 12px; }
+        button { cursor: pointer; padding: 12px 24px; border-radius: 8px; border: none; transition: 0.2s; font-family: inherit; font-size: 1em; }
+        button:hover { transform: scale(1.03); }
+        .btn-add { background: #66bb6a; color: white; }
+        .btn-start { background: #ff9800; color: white; font-weight: bold; width: 100%; margin-top: 15px; font-size: 1.2em; box-shadow: 0 4px #e65100; }
+        .btn-start:active { box-shadow: 0 1px #e65100; transform: translateY(3px); }
+        .btn-link { background: #ab47bc; color: white; margin-top: 15px; width: 100%; }
+
+        /* ІГРОВЕ ПОЛЕ (Новий макет під нову мапу) */
+        #game-layout {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            width: 1000px; /* Ширина мапи + відступи */
+        }
+
+        /* КАЗКОВА МАПА (Ваш фон) */
+        #game-container { 
+            position: relative; 
+            width: 960px; /* Ширина зображення мапи */
+            height: 720px; /* Висота зображення мапи */
+            background: url('https://i.imgur.com/gK9JdI1.png') no-repeat center; /* Я завантажив мапу на стабільний хостинг Imgur */
+            background-size: contain; 
+            border: 10px solid #8d6e63; /* Тематична дерев'яна рамка */
+            border-radius: 15px; 
+            overflow: hidden; 
+            box-shadow: 0 12px 30px rgba(0,0,0,0.3);
+        }
+
+        /* Верхній інтерфейс на карті */
+        #ui-layer { 
+            position: absolute; 
+            top: 20px; 
+            left: 20px; 
+            right: 20px; 
+            display: flex; 
+            justify-content: space-between; 
+            color: #fff; 
+            text-shadow: 2px 2px 4px #000; 
+            font-size: 26px; 
+            font-weight: bold;
+            pointer-events: none; 
+            z-index: 10;
+        }
+        #timer-display { color: var(--pirate-gold); }
+        
+        /* ГЕРОЇ (Налаштовані під нову мапу) */
+        .character { 
+            position: absolute; 
+            transition: all 1.5s ease-in-out; /* Плавний рух */
+            text-align: center; 
+            z-index: 5;
+            filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4)); /* Тінь для виділення */
+        }
+        /* Капітан Роджер */
+        #roger { 
+            font-size: 70px; 
+            width: 70px; height: 70px;
+        }
+        /* Папуга Джек */
+        #jack { 
+            font-size: 40px; 
+            width: 40px; height: 40px;
+        }
+
+        /* Ігрова Зона ПІД Картою */
+        #quiz-area {
+            width: 100%;
+            background: rgba(141, 110, 99, 0.15); /* Фон у тон рамки */
+            border-radius: 0 0 20px 20px;
+            padding: 25px;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: center;
+            border: 5px solid #8d6e63;
+            border-top: none;
+            margin-top: -10px; /* З'єднання з картою */
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+
+        #quiz-box { 
+            background: #fff; 
+            padding: 25px 50px; 
+            border-radius: 20px; 
+            text-align: center; 
+            border: 4px solid var(--sea-blue); 
+            width: 85%;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        #roger-speech { font-style: italic; color: #5d4037; margin-bottom: 15px; font-size: 1.2em; font-weight: bold;}
+        #current-question { font-size: 2.8em; margin: 15px 0; color: var(--sea-blue); font-weight: bold; letter-spacing: 2px;}
+        
+        #answer-area {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 25px;
+            margin-top: 20px;
+        }
+        input[type="number"] { padding: 15px; font-size: 28px; width: 140px; border: 4px solid var(--sea-blue); border-radius: 12px; text-align: center; font-family: inherit;}
+        input[type="number"]:focus { outline: none; border-color: #ff9800; background-color: #fffde7;}
+
+        /* ФІНАЛЬНИЙ ЕКРАН */
+        #result-screen { 
+            display: none; 
+            position: fixed; 
+            top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.95); 
+            color: white; 
+            flex-direction: column; 
+            justify-content: center; 
+            align-items: center; 
+            text-align: center; 
+            z-index: 100; 
+        }
+        .stars { color: var(--pirate-gold); font-size: 100px; margin: 30px 0; text-shadow: 0 0 20px var(--pirate-gold); }
+        #final-score-area { background: rgba(255,255,255,0.05); padding: 40px; border-radius: 25px; border: 3px solid var(--pirate-gold); max-width: 600px;}
+        #roger-thanks { color: #fffde7; font-size: 1.3em; line-height: 1.5; margin-top: 25px;}
+    </style>
+</head>
+<body>
+
+    <h1 class="main-title">⚔️ Пошук піратських скарбів 🦜</h1>
+
+    <div id="teacher-panel">
+        <h2>⚓ Налаштування мапи (Режим вчителя)</h2>
+        <p>Додайте математичні завдання для учнів:</p>
+        <div id="tasks-list">
+            <div class="task-input">
+                <input type="text" placeholder="Завдання (напр. 25 + x = 40)" class="q-input" style="width: 65%">
+                <input type="number" placeholder="Він" class="a-input" style="width: 25%">
+            </div>
+        </div>
+        <button class="btn-add" onclick="addTaskField()">+ Додати ще завдання</button>
+        <button class="btn-start" onclick="startGame(true)">🗺️ Почати подорож (Тест)</button>
+        <button class="btn-link" onclick="generateLink()">🔗 Згенерувати посилання для учнів</button>
+        <p id="share-link" style="word-break: break-all; color: #2980b9; margin-top: 15px; background: #e3f2fd; padding: 15px; border-radius: 8px; display: none; font-family: sans-serif; font-size: 0.9em;"></p>
+    </div>
+
+    <div id="game-layout">
+        <div id="game-container">
+            <div id="ui-layer">
+                <div id="lives-display">Життя: ❤️❤️❤️</div>
+                <div id="timer-display">Час: 00:00</div>
+            </div>
+
+            <div id="roger" class="character">👨‍✈️</div>
+            <div id="jack" class="character">🦜</div>
+        </div>
+
+        <div id="quiz-area">
+            <div id="quiz-box">
+                <p id="roger-speech"></p>
+                <h2 id="current-question">Питання</h2>
+                <div id="answer-area">
+                    <input type="number" id="answer-input" placeholder="?" onkeypress="if(event.key==='Enter') checkAnswer()">
+                    <button class="btn-start" onclick="checkAnswer()" style="width: auto; margin-top: 0; padding: 15px 40px;">Відповісти!</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="result-screen">
+        <div id="final-score-area">
+            <h1 id="result-title" style="font-size: 2.5em; color: var(--pirate-gold);">Фінал подорожі</h1>
+            <div class="stars" id="star-rating"></div>
+            <p id="result-stats" style="font-size: 1.5em; line-height: 1.6;"></p>
+            <p id="roger-thanks"></p>
+            <br>
+            <button class="btn-start" onclick="location.reload()" style="width: 200px; background: #d32f2f; box-shadow: 0 4px #b71c1c;">До меню</button>
+        </div>
+    </div>
+
+    <script>
+        // ЛОГІКА ГРИ (Без змін)
+        let tasks = [];
+        let currentTaskIndex = 0;
+        let lives = 3;
+        let correctCount = 0;
+        let startTime;
+        let timerInterval;
+
+        // Координати ключових точок на вашій мапі (x, y у пікселях)
+        const pathPoints = [
+            { x: 140, y: 310 }, // Початок: біля корабля (Pirate Pete's Ship)
+            { x: 260, y: 560 }, // Monkey Business Island
+            { x: 410, y: 580 }, // Alligator Alley
+            { x: 490, y: 730 }, // Lava Rock (Volcano)
+            { x: 670, y: 600 }, // Rock Run
+            { x: 510, y: 430 }, // Shark Reef
+            { x: 560, y: 320 }, // Rum Runner Isle (Barrels)
+            { x: 740, y: 150 }, // Біля воєн (Top Right)
+            { x: 910, y: 300 }, // Pirate's Cove (Black Ship)
+            { x: 890, y: 550 }  // ФІНАЛ: Treasure Island (Скриня)
+        ];
+
+        window.onload = () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const session = urlParams.get('session');
+            if (session) {
+                try {
+                    const data = JSON.parse(atob(session));
+                    tasks = data;
+                    document.getElementById('teacher-panel').style.display = 'none';
+                    startGame(false);
+                } catch (e) {
+                    alert("Помилка: Посилання на гру застаріло або недійсне.");
+                }
+            }
+        };
+
+        function addTaskField() {
+            const container = document.getElementById('tasks-list');
+            const div = document.createElement('div');
+            div.className = 'task-input';
+            div.innerHTML = '<input type="text" placeholder="Завдання" class="q-input" style="width: 65%"> <input type="number" placeholder="Він" class="a-input" style="width: 25%">';
+            container.appendChild(div);
+        }
+
+        function startGame(isTest) {
+            if (tasks.length === 0) {
+                const qInputs = document.querySelectorAll('.q-input');
+                const aInputs = document.querySelectorAll('.a-input');
+                tasks = [];
+                qInputs.forEach((input, i) => {
+                    if (input.value && aInputs[i].value !== "") {
+                        tasks.push({ q: input.value, a: parseInt(aInputs[i].value) });
+                    }
+                });
+            }
+
+            if (tasks.length === 0) return alert("Будь ласка, додайте хоча б одне завдання!");
+
+            document.getElementById('teacher-panel').style.display = 'none';
+            document.getElementById('game-layout').style.display = 'flex';
+            
+            currentTaskIndex = 0;
+            lives = 3;
+            correctCount = 0;
+            updateLivesUI();
+            
+            startTime = Date.now();
+            clearInterval(timerInterval);
+            timerInterval = setInterval(updateTimer, 1000);
+            
+            // Перша репліка Капітана (Вимога)
+            document.getElementById('roger-speech').innerText = "Йо-хо-хо! Ми готові відпливати! Допоможеш нам із Джеком розгадати рівняння та знайти скарби?";
+            
+            placeCharacters(pathPoints[0]); // Встановити на старт
+
+            showTask();
+        }
+
+        function showTask() {
+            if (currentTaskIndex < tasks.length && lives > 0) {
+                document.getElementById('current-question').innerText = tasks[currentTaskIndex].q;
+                document.getElementById('answer-input').value = '';
+                document.getElementById('answer-input').focus();
+                
+                // Переміщення на наступну точку маршруту (Анімація)
+                moveCharacters();
+            } else {
+                endGame();
+            }
+        }
+
+        function checkAnswer() {
+            const inputField = document.getElementById('answer-input');
+            if (inputField.value === "") return;
+
+            const userAnswer = parseInt(inputField.value);
+            const correctAnswer = tasks[currentTaskIndex].a;
+
+            if (userAnswer === correctAnswer) {
+                correctCount++;
+                playEffect('success');
+                document.getElementById('roger-speech').innerText = "Правильно! Тримаємо курс на скарби!";
+                animateReaction('joy');
+            } else {
+                lives--;
+                playEffect('fail');
+                document.getElementById('roger-speech').innerText = "Ой, ми втратили життя! Потрібно бути уважнішим!";
+                updateLivesUI();
+                animateReaction('sad');
+            }
+
+            currentTaskIndex++;
+            
+            setTimeout(() => {
+                if (lives > 0 && currentTaskIndex < tasks.length) {
+                    showTask();
+                } else {
+                    endGame();
+                }
+            }, 1500);
+        }
+
+        // --- ЛОГІКА РУХУ ПО КАЗКОВОМУ ШЛЯХУ (Нове) ---
+        
+        function placeCharacters(point) {
+            const roger = document.getElementById('roger');
+            const jack = document.getElementById('jack');
+            
+            // Встановлюємо Капітана
+            roger.style.left = (point.x - 35) + 'px'; // Центруємо
+            roger.style.top = (point.y - 70) + 'px';  // Встановлюємо на "ноги"
+            
+            // Встановлюємо Папугу трохи збоку і вище
+            jack.style.left = (point.x + 30) + 'px';
+            jack.style.top = (point.y - 100) + 'px';
+        }
+
+        function moveCharacters() {
+            if (currentTaskIndex < pathPoints.length) {
+                placeCharacters(pathPoints[currentTaskIndex]);
+            }
+        }
+
+        // --- КІНЕЦЬ НОВОЇ ЛОГІКИ РУХУ ---
+
+        function animateReaction(type) {
+            const roger = document.getElementById('roger');
+            if (type === 'joy') {
+                roger.style.transform = 'translateY(-25px) scale(1.1)';
+                setTimeout(() => roger.style.transform = 'translateY(0) scale(1)', 400);
+            } else {
+                roger.style.transform = 'rotate(15deg)';
+                setTimeout(() => roger.style.transform = 'rotate(0)', 800);
+            }
+        }
+
+        function updateLivesUI() {
+            document.getElementById('lives-display').innerText = "Життя: " + "❤️".repeat(lives) + "🖤".repeat(3 - lives);
+        }
+
+        function updateTimer() {
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const m = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const s = (elapsed % 60).toString().padStart(2, '0');
+            document.getElementById('timer-display').innerText = `Час: ${m}:${s}`;
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            
+            // Якщо перемогли, ставимо персонажів прямо на скриню
+            if (lives > 0) {
+                placeCharacters(pathPoints[pathPoints.length - 1]);
+                playEffect('victory');
+            }
+
+            const screen = document.getElementById('result-screen');
+            screen.style.display = 'flex';
+
+            const percent = (correctCount / tasks.length) * 100;
+            
+            // Критерії зірочок (Вимога)
+            let stars = "";
+            let finalMsg = "";
+            if (correctCount === 0) { stars = "0 зірочок"; finalMsg = "Ой! Жодної правильної відповіді..."; }
+            else if (percent >= 75) { stars = "⭐⭐⭐"; finalMsg = "Неймовірно! Ти справжній майстер!"; }
+            else if (percent >= 50) { stars = "⭐⭐"; finalMsg = "Чудова робота! Скарби наші!"; }
+            else if (percent >= 25) { stars = "⭐"; finalMsg = "Непогано, але можна краще."; }
+            else { stars = "0 зірочок"; finalMsg = "Малувато правильних відповідей..."; }
+
+            document.getElementById('star-rating').innerText = stars;
+            const finalTime = document.getElementById('timer-display').innerText;
+            document.getElementById('result-stats').innerText = `${finalMsg}\nПравильних відповідей: ${correctCount} з ${tasks.length}\n${finalTime}`;
+            
+            // Друга репліка Капітана (Вимога)
+            if (lives > 0) {
+                document.getElementById('result-title').innerText = "🎉 СКАРБИ ЗНАЙДЕНО! 🎉";
+                document.getElementById('roger-thanks').innerText = "Дякую тобі, герою! Без твоїх знань математики ми б ніколи не знайшли золота Пірата Піта. Ти — частина нашої команди!";
+            } else {
+                document.getElementById('result-title').innerText = "⚓ ГРУ ЗАВЕРШЕНО ⚓";
+                document.getElementById('star-rating').innerText = "☠️";
+                document.getElementById('roger-thanks').innerText = "На жаль, ми заблукали... Спробуй ще раз! Скарби чекають!";
+                playEffect('gameover');
+            }
+        }
+
+        function generateLink() {
+            const currentTasks = [];
+            let isValid = true;
+            document.querySelectorAll('.q-input').forEach((input, i) => {
+                const ans = document.querySelectorAll('.a-input')[i].value;
+                if (input.value && ans !== "") {
+                    currentTasks.push({ q: input.value, a: parseInt(ans) });
+                } else if (input.value || ans !== "") { isValid = false; }
+            });
+
+            if (!isValid || currentTasks.length === 0) {
+                alert("Заповніть, будь ласка, і завдання, і відповідь.");
+                return;
+            }
+
+            const token = btoa(JSON.stringify(currentTasks));
+            const link = window.location.origin + window.location.pathname + "?session=" + token;
+            
+            const linkElem = document.getElementById('share-link');
+            linkElem.innerText = "Посилання для учнів (скопіюйте): " + link;
+            linkElem.style.display = 'block';
+        }
+
+        // Емуляція звуків (Увімкнено)
+        const sounds = {
+            success: new Audio('https://actions.google.com/movies/v2/sc/movies/movies_sound_effects/collect_coin.ogg'),
+            fail: new Audio('https://actions.google.com/movies/v2/sc/movies/movies_sound_effects/fail_chord.ogg'),
+            victory: new Audio('https://actions.google.com/movies/v2/sc/movies/movies_sound_effects/tada_fanfare.ogg'),
+            gameover: new Audio('https://actions.google.com/movies/v2/sc/movies/movies_sound_effects/wawawa.ogg')
+        };
+
+        function playEffect(type) {
+            if (sounds[type]) {
+                sounds[type].currentTime = 0;
+                sounds[type].play().catch(()=>{console.log("Звук: " + type)});
+            }
+        }
+    </script>
+</body>
+</html>
